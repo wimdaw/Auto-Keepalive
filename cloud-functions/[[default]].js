@@ -2074,12 +2074,16 @@ async function onRequest(context) {
     const cleanPath = url.pathname.replace(/\/+$/, "") || "/";
     const env = resolveEnv(context.env);
     try {
-      const probePath = cleanPath;
-      if (probePath === "/" || probePath.startsWith("/api/cron")) {
-        const probeUa = req.headers.get("user-agent") || "";
-        const probeIp = req.headers.get("eo-connecting-ip") || req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "";
+      if (cleanPath === "/" || cleanPath.startsWith("/api/cron")) {
+        const probeEntry = {
+          t: Date.now(),
+          path: cleanPath,
+          ua: req.headers.get("user-agent") || "",
+          ip: context?.clientIp || req.headers.get("eo-connecting-ip") || req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "",
+          geo: context?.geo?.countryCode || ""
+        };
         const probeList = await env.DB.get("SYSTEM_PROBE", "json") || [];
-        probeList.unshift({ t: Date.now(), path: probePath, ua: probeUa, ip: probeIp });
+        probeList.unshift(probeEntry);
         await env.DB.put("SYSTEM_PROBE", JSON.stringify(probeList.slice(0, 80)));
       }
     } catch (probeErr) {

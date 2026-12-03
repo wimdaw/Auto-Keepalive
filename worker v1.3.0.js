@@ -1074,6 +1074,17 @@ export default {
                 }
             }
 
+            if (pathname === '/api/probe') {
+                if (request.method === 'GET') {
+                    const probes = await env.DB.get('SYSTEM_PROBE', 'json') || [];
+                    return new Response(JSON.stringify(probes), { headers: { 'Content-Type': 'application/json' } });
+                }
+                if (request.method === 'DELETE') {
+                    await env.DB.put('SYSTEM_PROBE', '[]');
+                    return new Response('{"status":"ok"}', { headers: { 'Content-Type': 'application/json' } });
+                }
+            }
+
             if (pathname === '/api/config') {
                 if (request.method === 'GET') {
                     let data = await env.DB.get('SYSTEM_CONFIG', 'json');

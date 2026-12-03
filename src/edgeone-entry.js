@@ -126,6 +126,29 @@ export async function onRequest(context) {
     const cleanPath = url.pathname.replace(/\/+$/, '') || '/';
     const env = resolveEnv(context.env);
 
+    // 0.1 探测来源记录（诊断用）：把 / 与 /api/cron/* 的 UA / IP 落盘到 Blob，
+    //     便于排查「是谁在定时 ping 本站」，不影响原有探测逻辑，异常全部吞掉。
+    try {
+      if (cleanPath === '/' || cleanPath.startsWith('/api/cron')) {
+        const probeEntry = {
+          t: Date.now(),
+          path: cleanPath,
+          ua: req.headers.get('user-agent') || '',
+          ip: context?.clientIp
+            || req.headers.get('eo-connecting-ip')
+            || req.headers.get('x-forwarded-for')
+            || req.headers.get('x-real-ip')
+            || '',
+          geo: context?.geo?.countryCode || ''
+        };
+        const probeList = await env.DB.get('SYSTEM_PROBE', 'json') || [];
+        probeList.unshift(probeEntry);
+        await env.DB.put('SYSTEM_PROBE', JSON.stringify(probeList.slice(0, 80)));
+      }
+    } catch (probeErr) {
+      console.warn('[Probe Log]', probeErr?.message);
+    }
+
     // 0. 健康检查探针 (验证云函数是否正常接管流量)
     if (cleanPath === '/api/health') {
       return new Response(JSON.stringify({
