@@ -1673,6 +1673,16 @@ var worker_v1_3_0_default = {
           return new Response('{"status":"ok"}', { headers: { "Content-Type": "application/json" } });
         }
       }
+      if (pathname === "/api/probe") {
+        if (request.method === "GET") {
+          const probes = await env.DB.get("SYSTEM_PROBE", "json") || [];
+          return new Response(JSON.stringify(probes), { headers: { "Content-Type": "application/json" } });
+        }
+        if (request.method === "DELETE") {
+          await env.DB.put("SYSTEM_PROBE", "[]");
+          return new Response('{"status":"ok"}', { headers: { "Content-Type": "application/json" } });
+        }
+      }
       if (pathname === "/api/config") {
         if (request.method === "GET") {
           let data = await env.DB.get("SYSTEM_CONFIG", "json");
@@ -2063,6 +2073,18 @@ async function onRequest(context) {
     const url = new URL(req.url, "http://127.0.0.1");
     const cleanPath = url.pathname.replace(/\/+$/, "") || "/";
     const env = resolveEnv(context.env);
+    try {
+      const probePath = cleanPath;
+      if (probePath === "/" || probePath.startsWith("/api/cron")) {
+        const probeUa = req.headers.get("user-agent") || "";
+        const probeIp = req.headers.get("eo-connecting-ip") || req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "";
+        const probeList = await env.DB.get("SYSTEM_PROBE", "json") || [];
+        probeList.unshift({ t: Date.now(), path: probePath, ua: probeUa, ip: probeIp });
+        await env.DB.put("SYSTEM_PROBE", JSON.stringify(probeList.slice(0, 80)));
+      }
+    } catch (probeErr) {
+      console.warn("[Probe Log]", probeErr?.message);
+    }
     if (cleanPath === "/api/health") {
       return new Response(JSON.stringify({
         ok: true,
