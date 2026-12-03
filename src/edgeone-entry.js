@@ -130,16 +130,25 @@ export async function onRequest(context) {
     //     便于排查「是谁在定时 ping 本站」，不影响原有探测逻辑，异常全部吞掉。
     try {
       if (cleanPath === '/' || cleanPath.startsWith('/api/cron')) {
+        const headers = {};
+        try {
+          req.headers.forEach((value, key) => {
+            const k = key.toLowerCase();
+            headers[k] = /cookie|authorization|token|password|secret/i.test(k) ? '***' : value;
+          });
+        } catch (hErr) { /* ignore */ }
         const probeEntry = {
           t: Date.now(),
           path: cleanPath,
+          query: url.search,
           ua: req.headers.get('user-agent') || '',
           ip: context?.clientIp
             || req.headers.get('eo-connecting-ip')
             || req.headers.get('x-forwarded-for')
             || req.headers.get('x-real-ip')
             || '',
-          geo: context?.geo?.countryCode || ''
+          geo: context?.geo?.countryCode || '',
+          headers
         };
         const probeList = await env.DB.get('SYSTEM_PROBE', 'json') || [];
         probeList.unshift(probeEntry);
